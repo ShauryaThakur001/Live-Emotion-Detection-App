@@ -1,7 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:tflite_flutter/tflite_flutter.dart';
 import 'package:liveemotiondetection/main.dart';
-import 'package:tflite/tflite.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -12,105 +12,126 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
 
-  CameraImage? cameraImage;
   CameraController? cameraController;
-  String output = "";
+  CameraImage? cameraImage;
+
+  Interpreter? interpreter;
+
+  String output = "Waiting...";
   bool isDetecting = false;
 
   @override
   void initState() {
     super.initState();
-    loadCamera();
     loadModel();
+    loadCamera();
   }
 
   @override
   void dispose() {
     cameraController?.dispose();
-    Tflite.close();
+    interpreter?.close();
     super.dispose();
   }
 
-  // ---------------- CAMERA ----------------
+  // LOAD MODEL
 
-  void loadCamera() {
-    cameraController =
-        CameraController(camera![0], ResolutionPreset.medium);
+  Future<void> loadModel() async {
+    interpreter = await Interpreter.fromAsset('model_unquant.tflite');
+    print("Model Loaded");
+  }
 
-    cameraController!.initialize().then((value) {
-      if (!mounted) return;
+  // LOAD CAMERA
 
-      setState(() {});
+  Future<void> loadCamera() async {
 
-      cameraController!.startImageStream((image) {
-        cameraImage = image;
+    cameraController = CameraController(
+      camera![0],
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
 
-        if (!isDetecting) {
-          isDetecting = true;
-          runModel();
-        }
-      });
+    await cameraController!.initialize();
+
+    if (!mounted) return;
+
+    setState(() {});
+
+    cameraController!.startImageStream((image) {
+
+      if (isDetecting) return;
+
+      cameraImage = image;
+      isDetecting = true;
+
+      runModel();
     });
   }
 
-  // ---------------- MODEL ----------------
-
-  Future<void> loadModel() async {
-    await Tflite.loadModel(
-      model: "assets/model_unquant.tflite",
-      labels: "assets/labels.txt",
-    );
-  }
-
-  // ---------------- RUN MODEL ----------------
+  // RUN MODEL
 
   Future<void> runModel() async {
-    if (cameraImage == null) {
+
+    if (cameraImage == null || interpreter == null) {
       isDetecting = false;
       return;
     }
 
-    var predictions = await Tflite.runModelOnFrame(
-      bytesList: cameraImage!.planes.map((plane) {
-        return plane.bytes;
-      }).toList(),
-      imageHeight: cameraImage!.height,
-      imageWidth: cameraImage!.width,
-      imageMean: 127.5,
-      imageStd: 127.5,
-      rotation: 90,
-      numResults: 2,
-      threshold: 0.1,
-      asynch: true,
-    );
+    try {
 
-    if (predictions != null && predictions.isNotEmpty) {
+      // Dummy input example (replace with preprocessing later)
+      var input = List.generate(
+        1,
+        (i) => List.generate(
+          224,
+          (y) => List.generate(
+            224,
+            (x) => List.filled(3, 0.0),
+          ),
+        ),
+      );
+
+      var outputBuffer = List.filled(7, 0).reshape([1,7]);
+
+      interpreter!.run(input, outputBuffer);
+
+      print(outputBuffer);
+
       setState(() {
-        output = predictions[0]['label'];
+        output = outputBuffer.toString();
       });
+
+    } catch (e) {
+      print("Error: $e");
     }
 
     isDetecting = false;
   }
 
-  // ---------------- UI ----------------
+  // UI
 
   @override
   Widget build(BuildContext context) {
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("Live Emotion Detector"),
       ),
+
       body: Column(
         children: [
+
           Padding(
             padding: const EdgeInsets.all(20),
+
             child: SizedBox(
-              height: MediaQuery.of(context).size.height * 0.7,
+              height: MediaQuery.of(context).size.height * 0.65,
               width: MediaQuery.of(context).size.width,
+
               child: cameraController == null ||
                       !cameraController!.value.isInitialized
                   ? const Center(child: CircularProgressIndicator())
+
                   : AspectRatio(
                       aspectRatio: cameraController!.value.aspectRatio,
                       child: CameraPreview(cameraController!),
@@ -118,12 +139,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          const SizedBox(height: 15),
+          const SizedBox(height: 20),
 
           Text(
             output,
             style: const TextStyle(
-              fontSize: 25,
+              fontSize: 26,
               fontWeight: FontWeight.bold,
             ),
           ),

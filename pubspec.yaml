@@ -35,7 +35,8 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   camera: 
-  tflite: 
+  tflite_flutter: 
+  # tflite_flutter_helper_plus:  
 
 dev_dependencies:
   flutter_test:
