@@ -1,6 +1,12 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:liveemotiondetection/home.dart';
 
-void main() {
+List<CameraDescription>? camera;
+
+void main()async{
+  WidgetsFlutterBinding.ensureInitialized();
+  camera=await availableCameras();
   runApp(const MyApp());
 }
 
@@ -16,7 +22,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: .fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: ,
+      home: HomeScreen(),
     );
   }
 }
