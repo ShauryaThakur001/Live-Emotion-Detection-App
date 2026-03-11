@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   camera: 
   tflite_flutter: 
-  # tflite_flutter_helper_plus:  
+  # tflite_flutter_helper_plus
 
 dev_dependencies:
   flutter_test:
